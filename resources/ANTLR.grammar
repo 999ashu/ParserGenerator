@@ -1,0 +1,133 @@
+grammar ANTLR;
+
+@header {
+#include <string>
+#include <iostream>
+#include <vector>
+}
+
+document returns { std::string text }
+    : e=expression EOF { text = e; }
+    ;
+
+expression returns { std::string text }
+    : t=term ( EQUALS t2=term )* {
+        text = t;
+        for (auto& x : t2) {
+            text += " = " + x;
+        }
+    }
+    ;
+
+term returns { std::string text }
+    : f=factor parts=termPart* {
+        text = f;
+        for (auto& p : parts) {
+            text += p;
+        }
+    }
+    ;
+
+termPart returns { std::string text }
+    : PLUS f=factor { text = " + " + f; }
+    | MINUS f=factor { text = " - " + f; }
+    | STAR f=factor { text = " * " + f; }
+    | SLASH f=factor { text = " / " + f; }
+    | b=base suffixes=suffix* {
+        text = b;
+        for (auto& x : suffixes) text += x;
+    }
+    ;
+
+command returns { std::string text }
+    : BACKSLASH letters=LETTER+ (LBRACKET opt=expression RBRACKET)? args=braceGroup* {
+        std::string cmdName = "";
+        for (auto& l : letters) cmdName += l.text;
+        if (cmdName == "alpha") {
+            text = "&alpha;";
+        } else if (cmdName == "frac" && args.size() == 2) {
+            text = "<span class=\"frac\"><span class=\"num\">" + args[0] + "</span>/<span class=\"den\">" + args[1] + "</span></span>";
+        } else if (cmdName == "sqrt") {
+            text = "&radic;";
+            if (!opt.empty()) text += "[" + opt + "]";
+            for (auto& arg : args) text += "(" + arg + ")";
+        } else {
+            text = "\\" + cmdName;
+            if (!opt.empty()) text += "[" + opt + "]";
+            for (auto& arg : args) text += "\x7B" + arg + "\x7D";
+        }
+    }
+    ;
+
+factor returns { std::string text }
+    : MINUS f=factor { text = "-" + f; }
+    | PLUS f=factor { text = "+" + f; }
+    | b=base suffixes=suffix* {
+        text = b;
+        for (auto& x : suffixes) text += x;
+    }
+    ;
+
+suffix returns { std::string text }
+    : s=subscript { text = s; }
+    | su=superscript { text = su; }
+    | BANG { text = "!"; }
+    ;
+
+base returns { std::string text }
+    : v=variable { text = "<i>" + v + "</i>"; }
+    | n=number { text = n; }
+    | g=group { text = g; }
+    | c=command { text = c; }
+    | LPAREN e=expression RPAREN { text = "(" + e + ")"; }
+    | PIPE e=expression PIPE { text = "|" + e + "|"; }
+    ;
+
+subscript returns { std::string text }
+    : UNDERSCORE ( v=variable { text = "<sub>" + v + "</sub>"; } | n=number { text = "<sub>" + n + "</sub>"; } | bg=braceGroup { text = "<sub>" + bg + "</sub>"; } )
+    ;
+
+superscript returns { std::string text }
+    : CARET ( v=variable { text = "<sup>" + v + "</sup>"; } | n=number { text = "<sup>" + n + "</sup>"; } | bg=braceGroup { text = "<sup>" + bg + "</sup>"; } )
+    ;
+
+group returns { std::string text }
+    : LBRACE e=expression RBRACE { text = "(" + e + ")"; }
+    ;
+
+braceGroup returns { std::string text }
+    : LBRACE e=expression RBRACE { text = e; }
+    ;
+
+variable returns { std::string text }
+    : l=LETTER { text = l.text; }
+    ;
+
+number returns { std::string text }
+    : d=DIGIT (DOT d2=DIGIT)? {
+        text = d.text;
+        if (!d2.text.empty()) text += "." + d2.text;
+    }
+    ;
+
+EQUALS: '=';
+PLUS: '+';
+MINUS: '-';
+STAR: '*';
+SLASH: '/';
+UNDERSCORE: '_';
+CARET: '^';
+LBRACE: '{';
+RBRACE: '}';
+LBRACKET: '[';
+RBRACKET: ']';
+PIPE: '|';
+BANG: '!';
+DOT: '.';
+COMMA: ',';
+BACKSLASH: [\\];
+LETTER: [a-zA-Z];
+DIGIT: [0-9]+;
+LPAREN: '(';
+RPAREN: ')';
+WS: [ \t\r\n]+ -> skip;

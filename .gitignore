@@ -1,0 +1,14 @@
+# Directories.
+build/
+.cache/
+.vscode/
+venv/
+testdata/
+.devcontainer/
+.DS_Store
+out/
+
+# Files
+*.out
+*.exe
+*.obj
